@@ -1,0 +1,136 @@
+<!DOCTYPE html>
+<html lang="id">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>PT Demak Indah Kencana - Sistem Kontrol Stok</title>
+    <style>
+        :root { --bg-main: #f4f5f7; --panel-bg: #ffffff; --text-primary: #1e293b; --text-secondary: #64748b; --border-color: #e2e8f0; --brand-color: #0f172a; --success: #10b981; --danger: #ef4444; }
+        body { font-family: system-ui, sans-serif; margin: 0; padding: 40px 20px; background-color: var(--bg-main); color: var(--text-primary); display: flex; justify-content: center; }
+        .dashboard-container { width: 100%; max-width: 900px; display: grid; grid-template-columns: 1fr; gap: 24px; }
+        @media (min-width: 768px) { .dashboard-container { grid-template-columns: 350px 1fr; } .header-wrapper { grid-column: span 2; } }
+        .header-wrapper h1 { margin: 0 0 4px 0; font-size: 24px; font-weight: 700; color: var(--brand-color); }
+        .panel { background: var(--panel-bg); padding: 24px; border-radius: 12px; border: 1px solid var(--border-color); box-shadow: 0 1px 3px rgba(0,0,0,0.05); }
+        .panel-title { font-size: 16px; font-weight: 600; margin: 0 0 16px 0; color: var(--brand-color); }
+        .form-group { margin-bottom: 16px; }
+        label { display: block; font-size: 13px; font-weight: 500; margin-bottom: 6px; color: var(--text-secondary); }
+        select, input { width: 100%; padding: 10px; border-radius: 6px; border: 1px solid var(--border-color); box-sizing: border-box; }
+        button { width: 100%; padding: 12px; background-color: var(--brand-color); color: #fff; border: none; border-radius: 6px; cursor: pointer; font-weight: 600; }
+        table { width: 100%; border-collapse: collapse; font-size: 14px; }
+        th { background-color: #f8fafc; padding: 10px; border-bottom: 2px solid var(--border-color); text-align: left; }
+        td { padding: 12px; border-bottom: 1px solid var(--border-color); }
+        .badge { padding: 4px 8px; border-radius: 4px; font-size: 11px; font-weight: 600; text-transform: uppercase; }
+        .badge-in { background-color: #e6f4ea; color: var(--success); }
+        .badge-out { background-color: #fce8e6; color: var(--danger); }
+        .scrollable-area { max-height: 200px; overflow-y: auto; border: 1px solid var(--border-color); border-radius: 6px; }
+    </style>
+</head>
+<body>
+
+<div class="dashboard-container">
+    <div class="header-wrapper">
+        <h1>PT Demak Indah Kencana</h1>
+        <p>Sistem Stock Gudang (Demo Mode)</p>
+    </div>
+
+    <!-- Form Panel -->
+    <div class="panel">
+        <h2 class="panel-title">Form Mutasi Barang</h2>
+        <div class="form-group">
+            <label>Pilih Item Pallet</label>
+            <select id="select-id">
+                <option value="1">Pallet Kayu Standar</option>
+                <option value="2">Pallet Plastik Heavy Duty</option>
+            </select>
+        </div>
+        <div class="form-group">
+            <label>Volume Kuantitas</label>
+            <input type="number" id="input-qty" min="1" placeholder="0">
+        </div>
+        <div class="form-group">
+            <label>Jenis Pergerakan</label>
+            <select id="select-aksi">
+                <option value="masuk">Barang Masuk</option>
+                <option value="keluar">Barang Keluar</option>
+            </select>
+        </div>
+        <button onclick="handleTransaction()">Proses Mutasi</button>
+    </div>
+
+    <!-- Data Panel -->
+    <div style="display: flex; flex-direction: column; gap: 24px;">
+        <div class="panel">
+            <h2 class="panel-title">Status Stok Aktual</h2>
+            <table>
+                <thead><tr><th>ID</th><th>Deskripsi</th><th style="text-align: right;">Total Stok</th></tr></thead>
+                <tbody id="stock-table-body"></tbody>
+            </table>
+        </div>
+
+        <div class="panel">
+            <h2 class="panel-title">Aktivitas Log Terakhir</h2>
+            <div class="scrollable-area">
+                <table>
+                    <thead><tr><th>Waktu</th><th>Deskripsi</th><th>Tipe</th><th>Qty</th></tr></thead>
+                    <tbody id="history-table-body">
+                        <tr><td colspan="4" style="text-align: center;">Belum ada aktivitas.</td></tr>
+                    </tbody>
+                </table>
+            </div>
+        </div>
+    </div>
+</div>
+
+<script>
+    let stockData = [
+        { id: 1, nama_barang: "Pallet Kayu Standar", stock: 100 },
+        { id: 2, nama_barang: "Pallet Plastik Heavy Duty", stock: 50 }
+    ];
+    let historyLog = [];
+
+    function loadStockGrid() {
+        let htmlRows = '';
+        stockData.forEach(item => {
+            htmlRows += `<tr><td>#${item.id}</td><td>${item.nama_barang}</td><td style="text-align: right;"><strong>${item.stock}</strong> unit</td></tr>`;
+        });
+        document.getElementById('stock-table-body').innerHTML = htmlRows;
+    }
+
+    function updateHistoryLog(nama, tipe, qty) {
+        const time = new Date().toLocaleTimeString('id-ID');
+        historyLog.unshift({ time, nama, tipe, qty });
+        let logHtml = historyLog.map(log => `<tr>
+            <td class="time-stamp">${log.time}</td>
+            <td>${log.nama}</td>
+            <td><span class="badge ${log.tipe === 'masuk' ? 'badge-in' : 'badge-out'}">${log.tipe}</span></td>
+            <td>${log.qty}</td>
+        </tr>`).join('');
+        document.getElementById('history-table-body').innerHTML = logHtml;
+    }
+
+    function handleTransaction() {
+        const itemId = parseInt(document.getElementById('select-id').value);
+        const qty = parseInt(document.getElementById('input-qty').value);
+        const trxType = document.getElementById('select-aksi').value;
+        const selector = document.getElementById('select-id');
+        const itemName = selector.options[selector.selectedIndex].text;
+
+        if (!qty || qty <= 0) { alert("Masukkan jumlah yang valid!"); return; }
+
+        let item = stockData.find(i => i.id === itemId);
+        if (trxType === 'masuk') {
+            item.stock += qty;
+        } else {
+            if (item.stock < qty) { alert("Stok tidak mencukupi!"); return; }
+            item.stock -= qty;
+        }
+
+        loadStockGrid();
+        updateHistoryLog(itemName, trxType, qty);
+        document.getElementById('input-qty').value = '';
+    }
+
+    loadStockGrid();
+</script>
+</body>
+</html>
